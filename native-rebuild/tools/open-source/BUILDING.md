@@ -22,7 +22,9 @@
 （例如报 `SSL peer certificate ... was not OK`），可以手动下载
 `https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg`，
 改名为 `sdk.zip` 放到 `build-artifacts/dependencies/webview2-1.0.2903.40/`，CMake 会校验它的 SHA-256。
-客户端界面使用的第三方源码与资源随仓库提供。在线音乐运行库另有固定版本的 npm 依赖；生成包含该运行库的安装包时，还需要访问 npm、Node.js 下载站以及锁文件记录的上游地址。
+客户端界面使用的第三方源码与资源随仓库提供。Folia 在线播放器已在 1.1.7 停用且不随包分发；`native-rebuild/music-runtime/` 与 Folia 适配器源码保留作来源记录、旧版清理和可选生成材料。在线音乐运行库另有固定版本的 npm 依赖；只有在明确需要重新生成该可选运行库时，才需要访问 npm、Node.js 下载站以及锁文件记录的上游地址。
+
+系统限制：构建和运行目标为 Windows 10 / 11 x64，界面依赖 Microsoft Edge WebView2 Runtime；个性化材质目前仅支持 Windows 11 25H2 之后的版本。服务端实现（账号、壁纸目录与下载、更新信息）和 `mpv.exe` 不在本仓库内，相关功能需要外部服务或另外准备的运行时。
 
 ## 2. 编译
 
@@ -56,14 +58,14 @@ ctest --preset windows-release
 界面测试（在 `native-rebuild/ui/` 下）：
 
 ```bat
-node --test tests/
+node --test "tests/*.test.js"
 ```
 
-部分测试依赖桌面环境（真实窗口、显卡、Edge），在无桌面的环境中会失败或跳过。
+部分测试依赖桌面环境（真实窗口、显卡、Edge/WebView2、Shell），在无桌面的环境中会失败或跳过。GitHub Actions CI 只运行界面测试、Release 构建，以及一小组 `isolated` 设置/更新策略和纯模型/协议原生测试；这些 CI 测试不依赖真实桌面、mpv、用户账号或网络。完整 CTest 仍应在真实 Windows 桌面上运行。
 
 ## 4. 生成安装程序（可选）
 
-在线音乐运行库的源码位于 `native-rebuild/music-runtime/`，Folia 适配器原始源码、修改记录和许可保存在其 `vendor/` 下。生成运行库需要官方 Node.js 24.15.0，在 `native-rebuild/` 下运行：
+Folia 在线播放器在 1.1.7 已停用且不随包分发。保留的在线音乐运行库源码位于 `native-rebuild/music-runtime/`，Folia 适配器原始源码、修改记录和许可保存在其 `vendor/` 下；以下命令只用于可选地重新生成该运行库，不是当前安装包的必需步骤。生成运行库需要官方 Node.js 24.15.0，在 `native-rebuild/` 下运行：
 
 ```powershell
 .\tools\build-folia-runtime.ps1 -Destination ..\build-artifacts\music-runtime-stage -NodePath 'C:\Program Files\nodejs\node.exe'
@@ -104,7 +106,7 @@ node tools/extract-music-3d.mjs --check
 | `native-rebuild/core/` | 与平台无关的模型与逻辑 |
 | `native-rebuild/platform/windows/` | Windows 实现：窗口、壁纸、任务栏、组件、材质、音乐协议 |
 | `native-rebuild/ui/` | 设置与音乐界面（WebView2 页面，原生 ES 模块，无需打包） |
-| `native-rebuild/music-runtime/` | 在线音乐运行库、固定依赖清单与 Folia 适配器源码 |
+| `native-rebuild/music-runtime/` | 保留的在线音乐运行库源码、固定依赖清单与 Folia 适配器源码（1.1.7 在线播放器已停用且不随包） |
 | `native-rebuild/vendor/` | 随附的第三方代码与运行时 |
 | `native-rebuild/tests/` | 单元测试与打包脚本 |
 | `native-rebuild/packaging/` | Inno Setup 安装脚本 |

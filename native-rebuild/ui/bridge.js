@@ -42,7 +42,7 @@ const integerIn = (value,min,max) => Number.isSafeInteger(value) && value>=min &
 const hexColor = value => typeof value === "string" && /^#[0-9a-f]{6}$/.test(value);
 // Which widget of its kind a state describes, and how many are on the desktop.
 // "1".."count": a widget's style as the page's select sends it.
-const styleIn = (value,count) => typeof value==="string" && /^[1-9]d?$/.test(value) && Number(value)<=count;
+const styleIn = (value,count) => typeof value==="string" && /^[1-9]\d?$/.test(value) && Number(value)<=count;
 const pomodoroStyleCount = 2, countdownStyleCount = 3;
 const countdownPresets = ["custom","newYear","springFestival","labourDay","dragonBoat","midAutumn","nationalDay","christmas"];
 const organizerMaxCollections = 64;
@@ -754,15 +754,15 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
         (kind === "clock" && action === "reset" && parts.length === 2) ||
         (["performance","almanac","todayTodo","weather","organizer","pomodoro","countdown","moments"].includes(kind) && action === "reset" && parts.length === 2) ||
         (kind === "moments" && ((parts.length === 2 && ["add","clear"].includes(action)) || (parts.length === 3 &&
-          ((action === "style" && ["1","2"].includes(value)) || (action === "interval" && integerIn(value,3,600)) ||
+          ((action === "style" && (["1","2"].includes(value) || integerIn(value,1,2))) || (action === "interval" && integerIn(value,3,600)) ||
            (action === "remove" && integerIn(value,1,60)) || (["enabled","shuffle"].includes(action) && typeof value === "boolean") ||
            (action === "material" && materials.includes(value)))))) ||
         (kind === "pomodoro" && ((parts.length === 2 && ["toggle","skip","restart","color"].includes(action)) || (parts.length === 3 &&
-          ((action === "style" && styleIn(value,pomodoroStyleCount)) || (action === "focus" && integerIn(value,1,120)) ||
+          ((action === "style" && (styleIn(value,pomodoroStyleCount) || integerIn(value,1,pomodoroStyleCount))) || (action === "focus" && integerIn(value,1,120)) ||
            (["shortBreak","longBreak"].includes(action) && integerIn(value,1,60)) || (action === "rounds" && integerIn(value,2,8)) ||
            (["enabled","autoStart","sound"].includes(action) && typeof value === "boolean") || (action === "material" && materials.includes(value)))))) ||
         (kind === "countdown" && ((parts.length === 2 && ["edit","color","accent"].includes(action)) || (parts.length === 3 &&
-          ((action === "style" && styleIn(value,countdownStyleCount)) || (action === "preset" && countdownPresets.includes(value)) ||
+          ((action === "style" && (styleIn(value,countdownStyleCount) || integerIn(value,1,countdownStyleCount))) || (action === "preset" && countdownPresets.includes(value)) ||
            (action === "mode" && ["down","up"].includes(value)) || (action === "date" && integerIn(value,0,2932896)) ||
            (["enabled","yearly"].includes(action) && typeof value === "boolean") || (action === "material" && materials.includes(value)))))) ||
         (kind === "performance" && action === "resource-snapshot" && parts.length === 2) ||
