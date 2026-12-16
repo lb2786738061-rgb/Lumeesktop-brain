@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题
+    url: https://github.com/lb2786738061-rgb/Lumeesktop-brain/security/policy
+    about: 安全漏洞请按 SECURITY.md 私密报告，不要提交公开 Issue。

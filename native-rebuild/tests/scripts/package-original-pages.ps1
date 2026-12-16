@@ -201,6 +201,19 @@ $musicOnlineNotices = [ordered]@{
     'miniz-LICENSE.txt' = 'native-rebuild/vendor/miniz/LICENSE'
     'miniz-SOURCES.md' = 'native-rebuild/vendor/miniz/SOURCES.md'
 }
+# Settings/account regressions are a fixed packaging gate: they run in both
+# verification modes and in wallpaper-validation packages, without cache reuse.
+$settingsAccountProbes = @(
+  [pscustomobject]@{name='lume-account-security-test'; mode=''},
+  [pscustomobject]@{name='lume-account-session-test'; mode=''},
+  [pscustomobject]@{name='lume-account-rotation-test'; mode=''},
+  [pscustomobject]@{name='lume-account-background-test'; mode=''},
+  [pscustomobject]@{name='lume-application-settings-service-test'; mode=''},
+  [pscustomobject]@{name='lume-application-settings-file-test'; mode=''},
+  [pscustomobject]@{name='lume-desktop-settings-account-test'; mode=''},
+  [pscustomobject]@{name='lume-webview-application-commands-test'; mode=''},
+  [pscustomobject]@{name='lume-shell-activation-test'; mode=''}
+)
 $focusedReleaseProbes = @(
   [pscustomobject]@{name='lume-ui-integrity-test'; mode=''},
   [pscustomobject]@{name='lume-application-settings-protocol-test'; mode=''},
@@ -238,7 +251,7 @@ $probeManifestPath = Join-Path $releaseRoot 'acceptance-probes-Release.json'
 $probeManifest = Get-Content -LiteralPath $probeManifestPath -Raw | ConvertFrom-Json
 Copy-Item -LiteralPath $probeManifestPath -Destination (Join-Path $packageRoot 'acceptance-probes-Release.json')
 $probeSources = @{}
-foreach ($name in (@('lume-webview-page-window-test', 'lume-organizer-icon-fixture') + @($focusedReleaseProbes.name | Sort-Object -Unique))) {
+foreach ($name in (@('lume-webview-page-window-test', 'lume-organizer-icon-fixture') + @(($settingsAccountProbes.name + $focusedReleaseProbes.name) | Sort-Object -Unique))) {
     $property = $probeManifest.PSObject.Properties[$name]
     if (-not $property) { throw "Acceptance target missing from current CMake manifest: $name" }
     $source = [string]$property.Value
@@ -647,7 +660,7 @@ Complete-PackagePhase 'webview-startup-smoke'
 # Both release modes use the same focused scope. Quick is a local build check;
 # Incremental additionally requires every selected probe to pass or reuse an
 # identical recent pass without skips.
-$acceptanceRuns = @($focusedReleaseProbes)
+$acceptanceRuns = @($settingsAccountProbes | ForEach-Object { $_ }) + @($focusedReleaseProbes | Where-Object { $_.name -notin $settingsAccountProbes.name })
 $cacheRoot = Join-Path $repoRoot 'build-artifacts\native-rebuild\package-verification-cache'
 $environment = [ordered]@{
     os = [Environment]::OSVersion.Version.ToString()
@@ -684,7 +697,7 @@ foreach ($run in $acceptanceRuns) {
     $context = Get-PackageProbeContext $name $runtimeHash $uiHash
     $cacheKey = Get-PackageTextHash ($policyHash + '|' + $probeHashes[$name] + '|' + $logName + '|' + $context)
     $cachePath = Join-Path $cacheRoot ($cacheKey + '.json')
-    $alwaysRun = $run.mode -in @('acrylic-only', 'drag-diagnostics') -or $name -in @('lume-acrylic-background-test', 'lume-installer-shutdown-test', 'lume-update-presenter-test',
+    $alwaysRun = $name -in $settingsAccountProbes.name -or $run.mode -in @('acrylic-only', 'drag-diagnostics') -or $name -in @('lume-acrylic-background-test', 'lume-installer-shutdown-test', 'lume-update-presenter-test',
         'lume-todo-sheet-native-test', 'lume-control-center-native-test',
         'lume-ui-integrity-test',
         'lume-interface-scale-window-test',
@@ -715,7 +728,7 @@ foreach ($run in $acceptanceRuns) {
         # integrity and installer probes below always run.
         $cacheKey = Get-PackageTextHash ($cacheKey + '|quick|' + $uiHash)
         $cachePath = Join-Path $cacheRoot ($cacheKey + '.json')
-        if ($name -notin @('lume-installer-shutdown-test', 'lume-application-settings-installer-test', 'lume-ui-integrity-test')) {
+        if ($name -notin $settingsAccountProbes.name -and $name -notin @('lume-installer-shutdown-test', 'lume-application-settings-installer-test', 'lume-ui-integrity-test')) {
             $cached = Get-PackageCachedPass $cachePath $cacheKey (Join-Path $repoRoot 'build-artifacts')
         }
     } elseif ($VerificationMode -eq 'Incremental' -and -not $alwaysRun) {
@@ -870,6 +883,7 @@ $verificationLines = @(
     'wallpaper-runtime=validation-only; formal-release-provenance-pending',
     'clean-path-wallpaper-runtime-version-probe=pass'
     'focused-settings-dock-taskbar-and-update-probes=see probe-results.json'
+    'clean-path-settings-account-isolated-and-lifecycle=pass'
     'music-runtime-delivery=removed'
     'retired-music-payload-absence=pass'
     'clean-path-installer-shutdown-and-helper-hash=pass'

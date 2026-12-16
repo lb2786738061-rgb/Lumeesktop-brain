@@ -57,7 +57,7 @@ function renderCases(state = initialState()) {
   return cases;
 }
 
-// 中文渲染基线：内页移除重复主开关，音乐卡片接通开关，图标卡片文案与默认值同步当前要求。
+// 中文渲染基线：1.1.7 组件设置侧栏、多实例切换、材质与尺寸设置同步当前要求。
 const chineseBaseline = {
   "home": "6cc6fe7f974db49b809b2d7fc26197a2c80e7900c7dee8ff1b729b49b2686488",
   "toolbar": "2ae4730a5623e7f3d7db37e22545c304a05fac90a86f0b0be652388a38f8f496",
@@ -66,24 +66,24 @@ const chineseBaseline = {
   "library": "370bde7cdf8853465370f4ab5d78059f7ecad158d78153d1fb28de9b7a2f2e42",
   "search": "0f499759efb157a665eb1b4da3e9b3c406dc713c017cd49411e53f85c19a74d6",
   "detail": "e7aa3f2e4af81c04d10a86c0f6465160b9ca2aca8ff37ed277f71aa4da91878b",
-  "clock-settings": "d4f9eb23f4ce032ca5fbe183933d246e952489ea5e9745ff5cc4470b0560837e",
-  "clock-details": "bdaa72cb322056bf93e3a0058a8f82b06f976a590c3f0af804bbdfa233f99c08",
-  "calendar-settings": "8fcfb6494e4d0d09560fe31d699a58a42fad982ce2a9e9404f91d0aac71f44bf",
-  "calendar-details": "892efb79cd162174c3ea9acc1151d63f7c038896f6fd84f93126cdab0728ba0a",
-  "performance-settings": "4c254fe4457b0c37883170b644c842ffb5dbac56caa58298ff49187dd6d7943c",
-  "performance-details": "bf17cce03e2a81bfff6887c3b2cc505c64f43fc0b55960fece7842a4ea51e36e",
-  "almanac-settings": "440f0000bf02a8691358aa509cda25fbf0f4e906c956c87e395c52f091cc60c0",
-  "almanac-details": "01dcdac8027b34e329a6ff89feb91b6d27f06a6ddc288ad49893b1e0e138a2c3",
-  "weather-settings": "ea4107fa19c4a9efc4ff2563001cdaf73efea1591905ae3f6480c1536777de8e",
-  "weather-details": "8d12dd2863357843a3e9a3e33e1294fbd353351c3a845898a18f4412fa347b1e",
-  "organizer-settings": "ddddb7c2976a39e78f745bfbb4a399a2b2c1525e49b8bd970a4dea6d7718c36c",
-  "organizer-details": "08bbec194e50f45333ba6de5114657ddfe4511a8aa54fee7597a9dfea7c62880",
-  "icons-settings": "44f4069aea80854aad733975e3dcf41fd6574a17a6ec963da27e4ab16f096d26",
-  "icons-details": "c8a8ece8dc85f2598b4681c3ef5c554d6792e7bf9c30aa743aee709a99134447",
-  "taskbar-settings": "0739de777f45a52e8934e8e51a5a35b13f8edb340552a8a0be21edffd5af1ccf",
-  "taskbar-details": "783a488bcd97f936b0fe7db28d9e0de07f6cbebaf30be23b141cbe51c3591a36",
-  "minimize-settings": "c3912ce1f818ab1f9622859be2a51ef9f0aefd02d000ecd29f9940c798d571cd",
-  "minimize-details": "783b9e445bceb7e4a9ae4ee57302771609fbc04b64d3af796fd45536fe6a9312",
+  "clock-settings": "8f3f4d7702272b91ba63c96b92304196c3a75392d8097c3da10d7a32f75cfa43",
+  "clock-details": "9769e9f541c1228eb95606231656b15c4025f257390778fe150f165d7908a282",
+  "calendar-settings": "942b36c8b6e08543f802b893f894708c0ed620d64ef41429f204e070378d11f5",
+  "calendar-details": "72b4597a984e2d5245fd9b9ed716bf54e7df7307b2d37f82824642ab94f48d8a",
+  "performance-settings": "546048707f5953792cb33896a5c1e4146d924d1abdf750d3c8e2b8914fb2bdd2",
+  "performance-details": "69bdf00a089e90cc9227808add0435e383a9e90a141269147c33b1c9b5ba3d89",
+  "almanac-settings": "fa96b64f0298b16236343242b7ff10a948563f4526c7c012d94dad57ee63d0ec",
+  "almanac-details": "ec370937ceb9ebb55af2ee3eb559cbd448d82a2cd92e62a826c0fdfaad73ed2f",
+  "weather-settings": "1c82848dd5d8ee746924ca51de879921765ef44c7246dc8e33383c3df85e0a59",
+  "weather-details": "ecd8da4bbd9d7b1970adcd8369b612a26d341eb3f452d8489cbf33f7753dce21",
+  "organizer-settings": "d9ac3f3d13c0dc32075092b8c60104a9e2d39f763be50331b27464d63f1b24fb",
+  "organizer-details": "03e2f28d703b0665bec2708ecb98789b3675e197d08b767f9564afd979a165e0",
+  "icons-settings": "9543a2147c654c98eaccc80820873602b8d130acb2fc3100c66912cc2fdc8341",
+  "icons-details": "68592b1869d5e61a94e83fe0f7663ec72c1b698348aad6a5dad55722d30952db",
+  "taskbar-settings": "6ee691626f52b6b9dbeb8ae517d71ceb58d376953414f0e4a453a5a7c5e43ede",
+  "taskbar-details": "5774927f7d0199bb809fcdc444b0a451ad73e577e19ad6218c169169e25afa55",
+  "minimize-settings": "0d95992f516ee141a7e4c971053331bcdb6f69acc5c6749a5344148844376586",
+  "minimize-details": "1fadc9bc301427a8eea370e64ff4bb579a57196d785fa121977e4c3f4f901eaf",
 };
 
 function wallpaperState() {
@@ -193,7 +193,7 @@ test("every component settings and details page resolves translations at render 
   const state = initialState();
   const keywords = {
     clock: ["Clock style", "Style 2"],
-    calendar: ["Calendar theme", "Classic", "Spacious", "Text color", "Highlight color"],
+    calendar: ["Calendar style", "Style 1", "Style 8", "Text color", "Accent color"],
     performance: ["Performance", "Material", "Liquid glass", "Frosted glass"],
     almanac: ["Almanac", "Material"],
     weather: ["Weather", "Material"],
@@ -270,7 +270,8 @@ test("partial preview, download and clock updates use the active language", () =
   pages.updateWallpaperDownloadControls(root, state);
   assert.equal(label.textContent, "Download and apply");
   const span = {};
-  const trigger = { querySelector: () => span, nextElementSibling: { querySelectorAll: () => [] } };
+  const trigger = { querySelector: () => span, setAttribute(key, value) { this[key] = value; },
+    ownerDocument: { activeElement: null }, nextElementSibling: { querySelectorAll: () => [] } };
   const clockRoot = {
     querySelectorAll: () => [],
     querySelector: selector => selector === "#clock-style" ? trigger : null,

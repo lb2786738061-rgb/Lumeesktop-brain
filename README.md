@@ -4,6 +4,12 @@
 本次导出的版本和源码提交写在 [`SOURCE-REVISION.txt`](SOURCE-REVISION.txt)。
 源码同步与官网安装包发布分别进行；同版本号也可能包含后续修复，请用源码提交号区分快照。
 
+## 界面预览
+
+![Lume Desktop 界面总览](showcase/lume-desktop-software-overview.png)
+
+动态演示文件较大，默认不直接嵌入页面：[Dock 动效](showcase/lume-desktop-dock-motion.gif) · [宽屏动效](showcase/lume-desktop-wide-motion.gif)。
+
 ## 功能
 
 - 静态与动态壁纸、桌面组件。
@@ -23,6 +29,34 @@
 
 更早版本的开发变更见 [`CHANGELOG.md`](CHANGELOG.md)。
 
+## 快速开始
+
+只想运行界面测试（需要 Node.js 24.x）：
+
+```bat
+cd native-rebuild\ui
+node --test "tests/*.test.js"
+```
+
+在 Windows x64 上构建原生程序（先安装 Visual Studio 2022 Build Tools 的“使用 C++ 的桌面开发”工作负载、Windows SDK 10.0.26100.0、CMake 3.25+ 与 Ninja，并在 x64 Native Tools Command Prompt for VS 2022 中运行）：
+
+```bat
+chcp 65001
+cd native-rebuild
+cmake --preset windows-release
+cmake --build --preset windows-release
+```
+
+产物在仓库根目录的 `build-artifacts/native-rebuild/release/`，直接运行其中的 `LumeShell.exe` 即可启动。首次配置会从 nuget.org 下载固定版本的 WebView2 SDK 并校验 SHA-256。完整环境、测试、打包和可选运行时说明见 [`BUILDING.md`](BUILDING.md)。
+
+## 系统与运行时限制
+
+- 构建和运行目标为 Windows 10 / 11 x64；界面依赖 Microsoft Edge WebView2 Runtime，安装包会检查并在需要时安装。
+- 个性化材质目前仅支持 **Windows 11 25H2 之后的版本**；其他系统版本或显卡/驱动组合可能只能使用兼容材质或部分效果。
+- 服务端实现（账号、壁纸目录与下载、更新信息）不在本仓库内；只构建客户端源码时，依赖这些服务的功能需要你接入自己的服务或使用官方服务。
+- 动态壁纸播放需要另外准备 `wallpaper-runtime/mpv.exe`（及其依赖）；`mpv.exe` 不在本仓库内，见 [`BUILDING.md`](BUILDING.md) 与 [`THIRD-PARTY.md`](THIRD-PARTY.md)。
+- Folia 在线播放器已在 1.1.7 停用且不随包分发；仓库保留相关源码/runtime 作为来源记录、旧版清理和可选生成材料，不代表当前安装包包含该播放器。桌面音乐组件继续控制 Windows 系统媒体会话。
+
 ## 目录
 
 | 入口 | 内容 |
@@ -32,6 +66,9 @@
 | [`CHANGELOG.md`](CHANGELOG.md) | 按版本整理的用户可见更新 |
 | [`THIRD-PARTY.md`](THIRD-PARTY.md) | 第三方组件与许可 |
 | [`SOURCE-REVISION.txt`](SOURCE-REVISION.txt) | 本次源码快照版本与来源 |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | 贡献、验证与隐私日志要求 |
+| [`SECURITY.md`](SECURITY.md) | 安全问题私密报告方式 |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Windows 界面测试、Release 构建与隔离原生测试 |
 
 ## 许可
 
@@ -47,9 +84,9 @@ AGPL-3.0 第 7 条允许保留商标条款：本授权不包括使用 “Lume”
 程序中包含的第三方组件按各自的许可使用，清单和对应义务见 [`THIRD-PARTY.md`](THIRD-PARTY.md)，
 许可原文随代码放在对应目录里（`licenses/`、`*/licenses/`、`*NOTICE*`、`*SOURCES*`）。主要包括：
 
-- Folia Major（AGPL-3.0）：音乐界面的可视化、歌词特效、背景与材质，以及在线音乐协议。
+- Folia Major（AGPL-3.0）：音乐界面的可视化、歌词特效、背景与材质，以及保留的在线音乐协议/适配器源码；Folia 在线播放器在 1.1.7 已停用且不随包分发。
 - Mineradio（GPL-3.0）：星河粒子特效（经 Folia 移植）。
-- TranslucentTB 2026.1（GPL-3.0）：Windows 11 任务栏核心，源码与 Lume 补丁见
+- TranslucentTB 2026.2 源码（GPL-3.0，保留 2026.1 便携资源）：Windows 11 任务栏核心，源码说明与 Lume 补丁见
   `native-rebuild/vendor/taskbar-runtime/2026.1/`。
 - 以及 Three.js、PixiJS、React、Tiptap、KaTeX、lunar-javascript、OpenCC、nlohmann/json 等宽松许可的库。
 
@@ -74,6 +111,6 @@ AGPL-3.0 第 7 条允许保留商标条款：本授权不包括使用 “Lume”
 - 如权利人认为本项目的内容侵犯了其合法权益，请通过 GitHub Issues 联系，我们会在核实后及时处理。
 - 本程序按“现状”提供，不提供任何明示或默示的担保，详见 `LICENSE` 第 15、16 条。
 
-## 构建
+## 构建与参与
 
-见 [`BUILDING.md`](BUILDING.md)。
+构建见 [`BUILDING.md`](BUILDING.md)。提交 Issue 或 PR 前请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md)；安全问题请按 [`SECURITY.md`](SECURITY.md) 私密报告，不要写进公开 Issue。CI 在 Windows 上运行界面测试、构建 `windows-release`，并运行一小组不依赖真实桌面、mpv 或账号的原生测试；完整原生测试仍需在真实 Windows 桌面环境验证。

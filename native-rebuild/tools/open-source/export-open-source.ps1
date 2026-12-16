@@ -4,11 +4,14 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File native-rebuild\tools\open-source\export-open-source.ps1
 #
 # Exports the committed HEAD (never uncommitted edits) of native-rebuild/, plus
-# LICENSE, README.md, BUILDING.md, THIRD-PARTY.md (from this folder) and
-# SOURCE-REVISION.txt at the top. Everything in the destination is replaced except a .git folder, so the
-# destination can itself be a Git checkout of the public repository: export,
-# review `git status`, commit, push. Deployment scripts that hold server and
-# upload details are left out; they are not needed to build the program.
+# LICENSE, README.md, BUILDING.md, CHANGELOG.md, THIRD-PARTY.md,
+# CONTRIBUTING.md, SECURITY.md, .editorconfig and .github/ (from this folder)
+# and SOURCE-REVISION.txt at the top. Everything in the destination is replaced
+# except a .git folder and an existing showcase/ folder, so repository-level
+# CI, issue/PR templates and preview assets survive an export. The destination
+# can itself be a Git checkout of the public repository: export, review
+# `git status`, commit, push. Deployment scripts that hold server and upload
+# details are left out; they are not needed to build the program.
 param([string]$Destination = 'H:\refactor\AGPL')
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -38,7 +41,7 @@ if (Test-Path -LiteralPath (Join-Path $destination '.git')) {
     $publicChanges = & git -C $destination status --porcelain --untracked-files=normal
     if ($LASTEXITCODE -ne 0 -or $publicChanges) { throw 'Commit or preserve changes in the public repository before exporting' }
 }
-$entries = @(Get-ChildItem -LiteralPath $destination -Force | Where-Object { $_.Name -ne '.git' })
+$entries = @(Get-ChildItem -LiteralPath $destination -Force | Where-Object { $_.Name -notin @('.git', 'showcase') })
 foreach ($entry in $entries) {
     $target = [IO.Path]::GetFullPath($entry.FullName)
     if (-not $target.StartsWith($destination.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -or
@@ -64,8 +67,14 @@ foreach ($excluded in @('native-rebuild\tools\release\publish-release.ps1',
 }
 
 Copy-Item -LiteralPath (Join-Path $destination 'native-rebuild\ui\music-effects\reference\licenses\Folia-AGPL-3.0.txt') -Destination (Join-Path $destination 'LICENSE')
-foreach ($name in @('README.md', 'BUILDING.md', 'CHANGELOG.md', 'THIRD-PARTY.md')) {
+foreach ($name in @('README.md', 'BUILDING.md', 'CHANGELOG.md', 'THIRD-PARTY.md',
+        'CONTRIBUTING.md', 'SECURITY.md', '.editorconfig')) {
     Copy-Item -LiteralPath (Join-Path $destination "native-rebuild\tools\open-source\$name") -Destination (Join-Path $destination $name)
+}
+Copy-Item -LiteralPath (Join-Path $destination 'native-rebuild\tools\open-source\.github') -Destination (Join-Path $destination '.github') -Recurse
+$sourceShowcase = Join-Path $repoRoot 'showcase'
+if (-not (Test-Path -LiteralPath (Join-Path $destination 'showcase')) -and (Test-Path -LiteralPath $sourceShowcase)) {
+    Copy-Item -LiteralPath $sourceShowcase -Destination (Join-Path $destination 'showcase') -Recurse
 }
 @('build-artifacts/', 'native-rebuild/build/', 'native-rebuild/out/', 'native-rebuild/.vs/',
   'native-rebuild/.cache/', 'native-rebuild/music-runtime/node_modules/', 'native-rebuild/music-runtime/dist/',

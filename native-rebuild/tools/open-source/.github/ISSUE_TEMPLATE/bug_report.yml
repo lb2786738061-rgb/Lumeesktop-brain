@@ -1,0 +1,50 @@
+name: Bug report / 问题报告
+description: 报告可复现的 Lume Desktop 问题
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请勿提交账号令牌、密码、个人路径或未脱敏日志。安全漏洞请按 SECURITY.md 私密报告，不要写在这里。
+  - type: input
+    id: version
+    attributes:
+      label: Lume 版本或源码提交号
+      placeholder: 例如 1.1.7 或 a0435a7
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本
+      placeholder: 例如 Windows 11 25H2 x64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点击……
+        3. 出现……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志或截图说明
+      description: 上传前移除账号、令牌、邮箱、个人文件路径和私人内容。

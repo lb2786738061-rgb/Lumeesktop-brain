@@ -13,6 +13,7 @@
 #include <shldisp.h>
 #include <wrl/client.h>
 #include <dwmapi.h>
+#include <psapi.h>
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
@@ -31,39 +32,151 @@ std::wstring KnownFolder(REFKNOWNFOLDERID id) {
 bool EndsWithLnk(const std::wstring& path) {
     return path.size() > 4 && _wcsicmp(path.c_str() + path.size() - 4, L".lnk") == 0;
 }
+std::wstring FileName(const std::wstring& path) {
+    return std::filesystem::path(path).filename().wstring();
+}
+bool SameFileName(const std::wstring& path, const wchar_t* name) {
+    return _wcsicmp(FileName(path).c_str(), name) == 0;
+}
+std::wstring DosPathFromDevicePath(const std::wstring& devicePath) {
+    wchar_t drives[512]{};
+    const DWORD length = GetLogicalDriveStringsW(ARRAYSIZE(drives), drives);
+    if (!length || length >= ARRAYSIZE(drives)) return {};
+    for (const wchar_t* drive = drives; *drive; drive += wcslen(drive) + 1) {
+        wchar_t name[3]{drive[0], drive[1], L'\0'};
+        wchar_t device[MAX_PATH]{};
+        if (!QueryDosDeviceW(name, device, ARRAYSIZE(device))) continue;
+        const std::size_t deviceLength = wcslen(device);
+        if (devicePath.size() > deviceLength &&
+            _wcsnicmp(devicePath.c_str(), device, deviceLength) == 0 &&
+            devicePath[deviceLength] == L'\\') {
+            return std::wstring(name) + devicePath.substr(deviceLength);
+        }
+    }
+    return {};
+}
 std::wstring ImagePath(DWORD pid) {
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process) return {};
     std::wstring path(32768, L'\0');
     DWORD size = static_cast<DWORD>(path.size());
-    const bool ok = QueryFullProcessImageNameW(process, 0, path.data(), &size) != FALSE;
+    if (QueryFullProcessImageNameW(process, 0, path.data(), &size)) {
+        CloseHandle(process);
+        path.resize(size);
+        return path;
+    }
+    // Some restricted processes reject the Win32 path query but still expose
+    // a device path. Convert that back to a drive path when possible; if the
+    // process cannot be identified at all, leave it out rather than inventing
+    // a Dock identity that cannot provide an icon or a launch target.
+    const DWORD deviceLength = GetProcessImageFileNameW(process, path.data(), static_cast<DWORD>(path.size()));
     CloseHandle(process);
-    if (!ok) return {};
-    path.resize(size);
-    return path;
+    if (!deviceLength) return {};
+    path.resize(deviceLength);
+    return DosPathFromDevicePath(path);
 }
-std::wstring HostedSettings(HWND frame, DWORD hostPid) {
-    if (WindowsSettingsImage().empty()) return {};
+std::wstring AppUserModelId(HWND frame) {
+    Microsoft::WRL::ComPtr<IPropertyStore> properties;
+    if (FAILED(SHGetPropertyStoreForWindow(frame, IID_PPV_ARGS(&properties)))) return {};
+    PROPVARIANT id{};
+    std::wstring result;
+    if (SUCCEEDED(properties->GetValue(PKEY_AppUserModel_ID, &id)) && id.vt == VT_LPWSTR && id.pwszVal)
+        result = id.pwszVal;
+    PropVariantClear(&id);
+    return result;
+}
+std::wstring HostedApplication(HWND frame, DWORD hostPid) {
+    const auto appId = AppUserModelId(frame);
     // A minimized Settings frame retains its AppUserModelID even when Windows
     // detaches the CoreWindow and suspends the app.
-    Microsoft::WRL::ComPtr<IPropertyStore> properties;
-    if (SUCCEEDED(SHGetPropertyStoreForWindow(frame, IID_PPV_ARGS(&properties)))) {
-        PROPVARIANT id{};
-        const bool settings = SUCCEEDED(properties->GetValue(PKEY_AppUserModel_ID, &id)) &&
-            id.vt == VT_LPWSTR && id.pwszVal && _wcsicmp(id.pwszVal, WindowsSettingsAppId) == 0;
-        PropVariantClear(&id);
-        if (settings) return WindowsSettingsImage();
-    }
-    struct Search { DWORD host; bool found = false; } search{hostPid};
+    if (!appId.empty() && _wcsicmp(appId.c_str(), WindowsSettingsAppId) == 0 &&
+        !WindowsSettingsImage().empty()) return WindowsSettingsImage();
+
+    // Remember the last executable resolved for each hosted app/frame. When a
+    // UWP window is minimized or suspended, Windows may detach its CoreWindow;
+    // without this cache the still-open app would vanish from the Dock.
+    static std::map<std::wstring, std::wstring> byAppId;
+    static std::map<HWND, std::wstring> byFrame;
+
+    struct Search {
+        DWORD host;
+        std::map<DWORD, std::wstring> images;
+        std::wstring best;
+        long long bestScore = -1;
+    } search{hostPid};
     EnumChildWindows(frame, [](HWND child, LPARAM data) -> BOOL {
         auto& result = *reinterpret_cast<Search*>(data);
         DWORD pid = 0;
         GetWindowThreadProcessId(child, &pid);
-        if (!pid || pid == result.host || _wcsicmp(ImagePath(pid).c_str(), WindowsSettingsImage().c_str()) != 0) return TRUE;
-        result.found = true;
-        return FALSE;
+        if (!pid || pid == result.host) return TRUE;
+        auto found = result.images.find(pid);
+        if (found == result.images.end()) found = result.images.emplace(pid, ImagePath(pid)).first;
+        const auto& image = found->second;
+        if (image.empty() || SameFileName(image, L"ApplicationFrameHost.exe") ||
+            SameFileName(image, L"RuntimeBroker.exe")) return TRUE;
+        wchar_t className[96]{};
+        GetClassNameW(child, className, ARRAYSIZE(className));
+        RECT rect{};
+        GetWindowRect(child, &rect);
+        const long long width = std::max<LONG>(0, rect.right - rect.left);
+        const long long height = std::max<LONG>(0, rect.bottom - rect.top);
+        long long score = std::min<long long>(width * height / 10000, 50);
+        if (wcscmp(className, L"Windows.UI.Core.CoreWindow") == 0) score += 100;
+        if (IsWindowVisible(child)) score += 20;
+        if (GetWindowTextLengthW(child)) score += 5;
+        if (score > result.bestScore) {
+            result.bestScore = score;
+            result.best = image;
+        }
+        return TRUE;
     }, reinterpret_cast<LPARAM>(&search));
-    return search.found ? WindowsSettingsImage() : std::wstring{};
+    if (!search.best.empty()) {
+        if (byAppId.size() > 256 || byFrame.size() > 256) {
+            byAppId.clear();
+            byFrame.clear();
+        }
+        if (!appId.empty()) byAppId[appId] = search.best;
+        byFrame[frame] = search.best;
+        return search.best;
+    }
+    if (!appId.empty()) {
+        const auto cached = byAppId.find(appId);
+        if (cached != byAppId.end()) return cached->second;
+    }
+    const auto cached = byFrame.find(frame);
+    return cached == byFrame.end() ? std::wstring{} : cached->second;
+}
+std::optional<std::string> NormalizeRunningPath(const std::string& path) {
+    if (const auto normalized = organizer::NormalizeLocalPath(path)) return normalized;
+    std::string candidate = path;
+    // QueryFullProcessImageName can return extended-length prefixes. Strip
+    // only the well-formed drive/UNC forms; device paths stay rejected.
+    if (candidate.rfind("\\\\?\\UNC\\", 0) == 0) candidate = "\\\\" + candidate.substr(8);
+    else if (candidate.rfind("\\\\?\\", 0) == 0) candidate = candidate.substr(4);
+    if (const auto normalized = organizer::NormalizeLocalPath(candidate)) return normalized;
+    // A program launched from a network share is still an open program. Accept
+    // a canonical UNC executable for the running area only; persisted Dock and
+    // organizer paths keep using NormalizeLocalPath and remain local-only.
+    if (candidate.size() < 8 || candidate.rfind("\\\\", 0) != 0 ||
+        candidate.find_first_of("<>\"|?*") != std::string::npos) return {};
+    std::vector<std::string> segments;
+    for (std::size_t offset = 2; offset < candidate.size();) {
+        const auto end = candidate.find_first_of("/\\", offset);
+        const auto segment = candidate.substr(offset, end == std::string::npos ? candidate.size() - offset : end - offset);
+        if (segment.empty() || segment == "." || segment == ".." ||
+            segment.find(':') != std::string::npos ||
+            std::any_of(segment.begin(), segment.end(), [](unsigned char c) { return c < 32; })) return {};
+        segments.push_back(segment);
+        if (end == std::string::npos) break;
+        offset = end + 1;
+    }
+    if (segments.size() < 3) return {};
+    std::string result = "\\\\";
+    for (std::size_t i = 0; i < segments.size(); ++i) {
+        if (i) result += '\\';
+        result += segments[i];
+    }
+    return result;
 }
 std::wstring Description(const std::wstring& path) {
     DWORD ignored = 0;
@@ -97,7 +210,10 @@ bool TaskbarWindow(HWND window) {
         // the Genie surface. Shell cloaks (e.g. another desktop) still win.
         if (cloaked != DWM_CLOAKED_APP || !GetPropW(window,window_ids::AnimationOwnerProperty)) return false;
     }
-    if (!GetWindowTextLengthW(window)) return false;
+    // A visible app window may legitimately have an empty title (custom-drawn
+    // shells, transient startup states). Visibility, owner, tool-window,
+    // no-activate and cloaked checks above are the taskbar-style filters; the
+    // Dock name comes from the executable, so do not hide title-less apps.
     wchar_t name[64]{};
     GetClassNameW(window, name, 64);
     for (const auto* shell : {L"Progman", L"WorkerW", L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"})
@@ -183,9 +299,9 @@ std::vector<Window> Windows() {
         if (found == state.second->end()) found = state.second->emplace(pid, ImagePath(pid)).first;
         const auto& process = found->second;
         const bool hosted = _wcsicmp(std::filesystem::path(process).filename().c_str(), L"ApplicationFrameHost.exe") == 0;
-        const auto image = hosted ? HostedSettings(window, pid) : process;
+        const auto image = hosted ? HostedApplication(window, pid) : process;
         if (image.empty()) return TRUE;
-        const auto normalized = organizer::NormalizeLocalPath(OrganizerUtf8(image));
+        const auto normalized = NormalizeRunningPath(OrganizerUtf8(image));
         if (!normalized) return TRUE;
         const bool explorer = _wcsicmp(std::filesystem::path(image).filename().c_str(), L"explorer.exe") == 0;
         wchar_t name[64]{};

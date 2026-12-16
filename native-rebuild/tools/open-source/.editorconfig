@@ -1,0 +1,20 @@
+# Keep editor defaults conservative: several vendored trees are byte/hash
+# sensitive and are governed by .gitattributes, so do not force line endings here.
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cpp,h,hpp,c,cmake,txt,md,yml,yaml,json,js,mjs,css,html}]
+indent_style = space
+
+[*.{yml,yaml,json,js,mjs,css,html}]
+indent_size = 2
+
+[*.{cpp,h,hpp,c,cmake}]
+indent_size = 4
+
+[*.md]
+trim_trailing_whitespace = false
